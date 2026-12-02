@@ -1,8 +1,6 @@
 # rag-document-qa
 
-**Live demo: [qnadocs.up.railway.app](https://qnadocs.up.railway.app)**
-(first request after idle may take a bit — the instance spins down and the
-model reloads)
+
 
 A minimal, working Retrieval-Augmented Generation (RAG) pipeline that answers
 questions over a set of local documents, with source-chunk citations, served
