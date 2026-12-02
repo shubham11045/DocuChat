@@ -1,4 +1,4 @@
-# rag-document-qa
+# DocuChat
 
 
 
