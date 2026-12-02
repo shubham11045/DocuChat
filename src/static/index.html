@@ -1,0 +1,692 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>rag-document-qa</title>
+<style>
+  :root {
+    --bg: #f6f7fb;
+    --panel: #ffffff;
+    --border: #e3e6ee;
+    --text: #1b1e2b;
+    --text-muted: #6b7086;
+    --accent: #4f46e5;
+    --accent-hover: #4338ca;
+    --accent-soft: #eef0fe;
+    --user-bubble: #4f46e5;
+    --user-bubble-text: #ffffff;
+    --assistant-bubble: #ffffff;
+    --danger: #dc2626;
+    --success: #16a34a;
+    --chip-bg: #ffffff;
+    --shadow: 0 1px 2px rgba(16, 20, 40, 0.06), 0 4px 16px rgba(16, 20, 40, 0.05);
+  }
+
+  :root[data-theme="dark"] {
+    --bg: #0f1117;
+    --panel: #171923;
+    --border: #2a2d3a;
+    --text: #e7e8ee;
+    --text-muted: #9297ab;
+    --accent: #818cf8;
+    --accent-hover: #a5b4fc;
+    --accent-soft: #232544;
+    --user-bubble: #4f46e5;
+    --user-bubble-text: #ffffff;
+    --assistant-bubble: #1f2230;
+    --danger: #f87171;
+    --success: #4ade80;
+    --chip-bg: #1f2230;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 20px rgba(0, 0, 0, 0.35);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f1117;
+      --panel: #171923;
+      --border: #2a2d3a;
+      --text: #e7e8ee;
+      --text-muted: #9297ab;
+      --accent: #818cf8;
+      --accent-hover: #a5b4fc;
+      --accent-soft: #232544;
+      --user-bubble: #4f46e5;
+      --user-bubble-text: #ffffff;
+      --assistant-bubble: #1f2230;
+      --danger: #f87171;
+      --success: #4ade80;
+      --chip-bg: #1f2230;
+      --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 20px rgba(0, 0, 0, 0.35);
+    }
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    height: 100%;
+    margin: 0;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+
+  header {
+    padding: 0.9rem 1.5rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+
+  .brand {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+
+  .brand-title-row {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+  }
+
+  header h1 {
+    font-size: 1.05rem;
+    margin: 0;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  header p.tagline {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+  }
+
+  .badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  .badge {
+    font-size: 0.68rem;
+    font-weight: 600;
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    letter-spacing: 0.01em;
+  }
+
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.1rem;
+    height: 2.1rem;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    cursor: pointer;
+    text-decoration: none;
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+
+  .icon-btn:hover {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
+
+  .icon-btn svg { width: 1.05rem; height: 1.05rem; fill: currentColor; }
+
+  .layout {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 280px 1fr;
+    min-height: 0;
+  }
+
+  @media (max-width: 720px) {
+    .layout { grid-template-columns: 1fr; }
+    aside { display: none; }
+  }
+
+  aside {
+    border-right: 1px solid var(--border);
+    background: var(--panel);
+    padding: 1.25rem 1rem;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+
+  aside h2 {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    margin: 0 0 0.6rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  #doc-count {
+    font-weight: 700;
+    color: var(--accent);
+    text-transform: none;
+    letter-spacing: 0;
+  }
+
+  #doc-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  #doc-list li {
+    font-size: 0.85rem;
+    padding: 0.45rem 0.6rem;
+    border-radius: 8px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    word-break: break-all;
+  }
+
+  .upload-box {
+    border: 1.5px dashed var(--border);
+    border-radius: 10px;
+    padding: 0.9rem;
+    text-align: center;
+    font-size: 0.82rem;
+    color: var(--text-muted);
+  }
+
+  .upload-box input[type="file"] {
+    display: block;
+    width: 100%;
+    margin-bottom: 0.6rem;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+  }
+
+  button {
+    font-family: inherit;
+    cursor: pointer;
+    border: none;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    padding: 0.5rem 0.9rem;
+    background: var(--accent);
+    color: white;
+    transition: background 0.15s ease;
+  }
+
+  button:hover:not(:disabled) { background: var(--accent-hover); }
+  button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+  .text-btn {
+    background: transparent;
+    color: var(--text-muted);
+    padding: 0.35rem 0.6rem;
+    font-weight: 600;
+    font-size: 0.78rem;
+    border: 1px solid var(--border);
+  }
+  .text-btn:hover:not(:disabled) { background: var(--accent-soft); color: var(--accent); }
+
+  #upload-status {
+    font-size: 0.78rem;
+    margin-top: 0.5rem;
+    min-height: 1em;
+  }
+  #upload-status.error { color: var(--danger); }
+  #upload-status.ok { color: var(--success); }
+
+  main {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .chat-topbar {
+    padding: 0.6rem 1.5rem;
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  #chat {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0 1.5rem 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.1rem;
+  }
+
+  .empty-state {
+    margin: auto;
+    text-align: center;
+    color: var(--text-muted);
+    max-width: 460px;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .suggested-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    justify-content: center;
+  }
+
+  .chip {
+    background: var(--chip-bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 999px;
+    padding: 0.45rem 0.9rem;
+    font-size: 0.82rem;
+    font-weight: 500;
+    cursor: pointer;
+    box-shadow: var(--shadow);
+    transition: border-color 0.15s ease, transform 0.1s ease;
+  }
+  .chip:hover { border-color: var(--accent); color: var(--accent); transform: translateY(-1px); }
+
+  @keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .msg-row {
+    display: flex;
+    animation: fadeInUp 0.2s ease;
+  }
+  .msg-row.user { justify-content: flex-end; }
+  .msg-row.assistant { justify-content: flex-start; }
+
+  .bubble {
+    position: relative;
+    max-width: 70%;
+    padding: 0.7rem 0.95rem;
+    border-radius: 14px;
+    font-size: 0.92rem;
+    line-height: 1.5;
+    box-shadow: var(--shadow);
+  }
+
+  .msg-row.user .bubble {
+    background: var(--user-bubble);
+    color: var(--user-bubble-text);
+    border-bottom-right-radius: 4px;
+  }
+
+  .msg-row.assistant .bubble {
+    background: var(--assistant-bubble);
+    border: 1px solid var(--border);
+    border-bottom-left-radius: 4px;
+  }
+
+  .copy-btn {
+    display: none;
+    position: absolute;
+    top: 0.4rem;
+    right: 0.4rem;
+    background: transparent;
+    color: var(--text-muted);
+    border: none;
+    padding: 0.15rem;
+    font-size: 0.7rem;
+    font-weight: 600;
+  }
+  .msg-row.assistant .bubble:hover .copy-btn { display: inline-block; }
+  .copy-btn:hover { color: var(--accent); background: transparent; }
+
+  .dots {
+    display: inline-flex;
+    gap: 0.25rem;
+    align-items: center;
+  }
+  .dots span {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--text-muted);
+    animation: pulse 1.2s infinite ease-in-out;
+  }
+  .dots span:nth-child(2) { animation-delay: 0.15s; }
+  .dots span:nth-child(3) { animation-delay: 0.3s; }
+  @keyframes pulse {
+    0%, 60%, 100% { opacity: 0.3; transform: scale(0.85); }
+    30% { opacity: 1; transform: scale(1); }
+  }
+
+  .sources {
+    margin-top: 0.65rem;
+    padding-top: 0.6rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .sources summary {
+    cursor: pointer;
+    font-size: 0.78rem;
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .source-card {
+    margin-top: 0.5rem;
+    padding: 0.5rem 0.65rem;
+    background: var(--accent-soft);
+    border-radius: 8px;
+    font-size: 0.78rem;
+  }
+
+  .source-card .file {
+    font-weight: 700;
+    margin-bottom: 0.2rem;
+  }
+
+  .source-card .snippet {
+    color: var(--text-muted);
+  }
+
+  form#query-form {
+    border-top: 1px solid var(--border);
+    background: var(--panel);
+    padding: 1rem 1.5rem;
+    display: flex;
+    gap: 0.6rem;
+  }
+
+  #question {
+    flex: 1;
+    padding: 0.65rem 0.9rem;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 0.92rem;
+    font-family: inherit;
+  }
+
+  #question:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-title-row">
+      <h1>rag-document-qa</h1>
+      <p class="tagline">Ask questions about the ingested document corpus &mdash; every answer cites its source chunks.</p>
+    </div>
+    <div class="badges">
+      <span class="badge">FAISS</span>
+      <span class="badge">LangChain</span>
+      <span class="badge">sentence-transformers</span>
+      <span class="badge">flan-t5-base</span>
+      <span class="badge">FastAPI</span>
+    </div>
+  </div>
+  <div class="header-actions">
+    <button type="button" class="icon-btn" id="theme-toggle" title="Toggle dark/light theme" aria-label="Toggle theme">
+      <svg id="theme-icon" viewBox="0 0 24 24"><path d="M12 4.5a1 1 0 011-1V2a1 1 0 10-2 0v1.5a1 1 0 011 1zm0 15a1 1 0 011 1V22a1 1 0 10-2 0v-1.5a1 1 0 011-1zM4.5 12a1 1 0 01-1 1H2a1 1 0 100-2h1.5a1 1 0 011 1zm15 0a1 1 0 011-1H22a1 1 0 110 2h-1.5a1 1 0 01-1-1zM6.34 6.34a1 1 0 001.42-1.42L6.7 3.86a1 1 0 10-1.42 1.42l1.06 1.06zm11.32 11.32a1 1 0 001.42-1.42l-1.06-1.06a1 1 0 10-1.42 1.42l1.06 1.06zM6.34 17.66l-1.06 1.06a1 1 0 101.42 1.42l1.06-1.06a1 1 0 10-1.42-1.42zM17.66 6.34l1.06-1.06a1 1 0 10-1.42-1.42l-1.06 1.06a1 1 0 101.42 1.42zM12 7a5 5 0 100 10 5 5 0 000-10z"/></svg>
+    </button>
+    <a class="icon-btn" href="https://github.com/cropped33/rag-document-qa" target="_blank" rel="noopener noreferrer" title="View source on GitHub" aria-label="View source on GitHub">
+      <svg viewBox="0 0 16 16"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+    </a>
+  </div>
+</header>
+
+<div class="layout">
+  <aside>
+    <div>
+      <h2><span>Documents</span><span id="doc-count">0</span></h2>
+      <ul id="doc-list"></ul>
+    </div>
+    <div>
+      <h2>Add a document</h2>
+      <form id="upload-form" class="upload-box">
+        <input type="file" id="file-input" accept=".txt" required />
+        <button type="submit">Upload &amp; re-index</button>
+        <div id="upload-status"></div>
+      </form>
+    </div>
+  </aside>
+
+  <main>
+    <div class="chat-topbar">
+      <button type="button" class="text-btn" id="new-chat-btn">New chat</button>
+    </div>
+    <div id="chat">
+      <div class="empty-state" id="empty-state">
+        <div>
+          Ask a question about the documents on the left, or try one of these:
+        </div>
+        <div class="suggested-chips" id="suggested-chips">
+          <button type="button" class="chip">What status code should a REST API return when a resource is created?</button>
+          <button type="button" class="chip">What is the difference between a JWT and a session cookie?</button>
+          <button type="button" class="chip">What data structure do database indexes usually use?</button>
+          <button type="button" class="chip">What does the CAP theorem say about distributed systems?</button>
+        </div>
+      </div>
+    </div>
+    <form id="query-form">
+      <input id="question" type="text" placeholder="Ask a question&hellip;" autocomplete="off" required />
+      <button type="submit" id="ask-btn">Ask</button>
+    </form>
+  </main>
+</div>
+
+<script>
+  const chat = document.getElementById('chat');
+  const emptyState = document.getElementById('empty-state');
+  const queryForm = document.getElementById('query-form');
+  const questionInput = document.getElementById('question');
+  const askBtn = document.getElementById('ask-btn');
+  const docList = document.getElementById('doc-list');
+  const docCount = document.getElementById('doc-count');
+  const uploadForm = document.getElementById('upload-form');
+  const fileInput = document.getElementById('file-input');
+  const uploadStatus = document.getElementById('upload-status');
+  const newChatBtn = document.getElementById('new-chat-btn');
+  const themeToggle = document.getElementById('theme-toggle');
+
+  const MAX_HISTORY_TURNS = 3;
+  let history = [];
+
+  // --- theme toggle ---
+  const savedTheme = localStorage.getItem('theme');
+  if (savedTheme) document.documentElement.setAttribute('data-theme', savedTheme);
+
+  themeToggle.addEventListener('click', () => {
+    const current = document.documentElement.getAttribute('data-theme')
+      || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    const next = current === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    localStorage.setItem('theme', next);
+  });
+
+  // --- chat ---
+  function addBubble(role, text) {
+    if (emptyState.isConnected) emptyState.remove();
+    const row = document.createElement('div');
+    row.className = 'msg-row ' + role;
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    bubble.textContent = text;
+    row.appendChild(bubble);
+    chat.appendChild(row);
+    chat.scrollTop = chat.scrollHeight;
+    return bubble;
+  }
+
+  function addCopyButton(bubble, text) {
+    const btn = document.createElement('button');
+    btn.className = 'copy-btn';
+    btn.type = 'button';
+    btn.textContent = 'Copy';
+    btn.addEventListener('click', async () => {
+      await navigator.clipboard.writeText(text);
+      btn.textContent = 'Copied';
+      setTimeout(() => { btn.textContent = 'Copy'; }, 1200);
+    });
+    bubble.appendChild(btn);
+  }
+
+  function renderSources(bubble, sources) {
+    if (!sources || sources.length === 0) return;
+    const details = document.createElement('details');
+    details.className = 'sources';
+    const summary = document.createElement('summary');
+    summary.textContent = `${sources.length} source${sources.length > 1 ? 's' : ''}`;
+    details.appendChild(summary);
+    for (const s of sources) {
+      const card = document.createElement('div');
+      card.className = 'source-card';
+      const file = document.createElement('div');
+      file.className = 'file';
+      file.textContent = s.source_file;
+      const snippet = document.createElement('div');
+      snippet.className = 'snippet';
+      snippet.textContent = s.chunk_text.length > 220 ? s.chunk_text.slice(0, 220) + '…' : s.chunk_text;
+      card.appendChild(file);
+      card.appendChild(snippet);
+      details.appendChild(card);
+    }
+    bubble.appendChild(details);
+  }
+
+  async function loadDocuments() {
+    try {
+      const res = await fetch('/documents');
+      const data = await res.json();
+      docList.innerHTML = '';
+      docCount.textContent = data.documents.length;
+      for (const name of data.documents) {
+        const li = document.createElement('li');
+        li.textContent = name;
+        docList.appendChild(li);
+      }
+    } catch (err) {
+      docList.innerHTML = '<li>Could not load documents</li>';
+    }
+  }
+
+  async function askQuestion(question) {
+    addBubble('user', question);
+    askBtn.disabled = true;
+
+    const loadingBubble = addBubble('assistant', '');
+    loadingBubble.innerHTML = '<span class="dots"><span></span><span></span><span></span></span>';
+
+    try {
+      const res = await fetch('/query', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question, history }),
+      });
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        throw new Error(errBody.detail || `Request failed (${res.status})`);
+      }
+      const data = await res.json();
+      loadingBubble.textContent = data.answer;
+      addCopyButton(loadingBubble, data.answer);
+      renderSources(loadingBubble, data.sources);
+
+      history.push({ question, answer: data.answer });
+      if (history.length > MAX_HISTORY_TURNS) history = history.slice(-MAX_HISTORY_TURNS);
+    } catch (err) {
+      loadingBubble.textContent = 'Error: ' + err.message;
+    } finally {
+      askBtn.disabled = false;
+      questionInput.focus();
+    }
+  }
+
+  queryForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const question = questionInput.value.trim();
+    if (!question) return;
+    questionInput.value = '';
+    askQuestion(question);
+  });
+
+  document.getElementById('suggested-chips').addEventListener('click', (e) => {
+    const chip = e.target.closest('.chip');
+    if (!chip) return;
+    askQuestion(chip.textContent);
+  });
+
+  newChatBtn.addEventListener('click', () => {
+    chat.innerHTML = '';
+    chat.appendChild(emptyState);
+    questionInput.value = '';
+    history = [];
+    questionInput.focus();
+  });
+
+  uploadForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const file = fileInput.files[0];
+    if (!file) return;
+
+    uploadStatus.className = '';
+    uploadStatus.textContent = 'Uploading & re-indexing…';
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    try {
+      const res = await fetch('/documents', { method: 'POST', body: formData });
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        throw new Error(errBody.detail || `Upload failed (${res.status})`);
+      }
+      const data = await res.json();
+      uploadStatus.className = 'ok';
+      uploadStatus.textContent = `Indexed ${data.chunks_indexed} chunks across ${data.documents.length} document(s).`;
+      fileInput.value = '';
+      await loadDocuments();
+    } catch (err) {
+      uploadStatus.className = 'error';
+      uploadStatus.textContent = err.message;
+    }
+  });
+
+  loadDocuments();
+</script>
+
+</body>
+</html>
